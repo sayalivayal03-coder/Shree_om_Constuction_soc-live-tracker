@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOC App - Employee Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#7A2021">
+  <link rel="apple-touch-icon" href="logo.png">
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #EEF2F6;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 90vh;
+    }
+    .card {
+      background: #FFFFFF;
+      padding: 25px;
+      border-radius: 16px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+    }
+    .logo {
+      max-width: 220px;
+      margin-bottom: 10px;
+    }
+    h2 {
+      color: #7A2021;
+      margin: 5px 0 20px 0;
+      font-size: 20px;
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin: 8px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-start { background: #E66C2C; color: white; }
+    .btn-stop { background: #7A2021; color: white; }
+    .btn-install { background: #002060; color: white; display: none; }
+    #status {
+      margin-top: 15px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #f8f9fa;
+      font-size: 14px;
+      color: #333;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <img src="logo.png" alt="Shree Om Construction" class="logo">
+  <h2>SOC App - Live Attendance</h2>
+
+  <button id="installBtn" class="btn-install">📲 Install SOC App</button>
+
+  <input type="text" id="empName" placeholder="Tumche Nav / Employee ID" required>
+  <button class="btn-start" onclick="startTracking()">📍 Login & Live Tracking Chalu</button>
+  <button class="btn-stop" onclick="stopTracking()">⏹️ Logout / Band Kara</button>
+
+  <div id="status">Status: Offline</div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+<script>
+  // 1. Tumchya Firebase chi config ithe taka
+  const firebaseConfig = {
+    apiKey: "TUMCHI_API_KEY",
+    authDomain: "TUMCHA_PROJECT.firebaseapp.com",
+    databaseURL: "https://TUMCHA_PROJECT-default-rtdb.firebaseio.com",
+    projectId: "TUMCHA_PROJECT",
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  let watchId = null;
+  let currentEmpId = null;
+
+  // Service Worker Register (App Install sathi)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+
+  // Install Button Logic
+  let deferredPrompt;
+  const installBtn = document.getElementById('installBtn');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = 'block';
+  });
+
+  installBtn.addEventListener('click', () => {
+    installBtn.style.display = 'none';
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+    }
+  });
+
+  // Live Tracking Start
+  function startTracking() {
+    const nameInput = document.getElementById('empName').value.trim();
+    if (!nameInput) {
+      alert("Krupaya tumche nav taka!");
+      return;
+    }
+
+    currentEmpId = nameInput.replace(/\s+/g, '_').toLowerCase();
+    if (!navigator.geolocation) {
+      alert("Tumchya mobile madhe GPS support nahiye.");
+      return;
+    }
+
+    document.getElementById('status').innerText = "⏳ Location permission magat ahe...";
+
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        const now = new Date().toLocaleString('en-IN');
+
+        db.ref('employees/' + currentEmpId).set({
+          name: nameInput,
+          lat: lat,
+          lng: lng,
+          lastUpdated: now,
+          status: "Online"
+        });
+
+        document.getElementById('status').innerHTML =
+          `<b style="color:green;">● Live Tracking Chalu Ahe</b><br>Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}<br>Last Update: ${now}`;
+      },
+      (error) => {
+        alert("Location access Allow kara! Mobile Settings > Chrome > Site Settings > Location > Allow.");
+        document.getElementById('status').innerText = "Error: " + error.message;
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
+  }
+
+  // Tracking Stop
+  function stopTracking() {
+    if (watchId !== null) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    }
+    if (currentEmpId) {
+      db.ref('employees/' + currentEmpId).update({
+        status: "Offline",
+        lastUpdated: new Date().toLocaleString('en-IN')
+      });
+    }
+    document.getElementById('status').innerHTML = `<b style="color:#7A2021;">● Offline (Logout Zale)</b>`;
+  }
+</script>
+
+</body>
+</html>
