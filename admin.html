@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOC App - Admin Live Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #EEF2F6; }
+    .header {
+      background: #FFFFFF;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .header img { height: 40px; }
+    .header h2 { color: #7A2021; margin: 0; font-size: 18px; }
+    #map { height: 90vh; width: 100%; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <img src="logo.png" alt="SOC Logo">
+  <h2>SOC App - Admin Live Tracker</h2>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+<script>
+  // Tich Firebase config ithe pan taka
+  const firebaseConfig = {
+    apiKey: "TUMCHI_API_KEY",
+    authDomain: "TUMCHA_PROJECT.firebaseapp.com",
+    databaseURL: "https://TUMCHA_PROJECT-default-rtdb.firebaseio.com",
+    projectId: "TUMCHA_PROJECT",
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  // Pune che default map center
+  const map = L.map('map').setView([18.5204, 73.8567], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  const markers = {};
+
+  db.ref('employees').on('value', (snapshot) => {
+    const data = snapshot.val();
+    if (!data) return;
+
+    for (let id in data) {
+      const emp = data[id];
+      const latLng = [emp.lat, emp.lng];
+      const statusColor = emp.status === "Online" ? "green" : "red";
+      const popupText = `<b>${emp.name}</b><br>Status: <span style="color:${statusColor};"><b>${emp.status}</b></span><br>Time: ${emp.lastUpdated}`;
+
+      if (markers[id]) {
+        markers[id].setLatLng(latLng).setPopupContent(popupText);
+      } else {
+        markers[id] = L.marker(latLng).addTo(map).bindPopup(popupText).openPopup();
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
